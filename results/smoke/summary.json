@@ -1,0 +1,66 @@
+{
+  "measurement_kind": "mock-transport-test",
+  "load_model": "sequential-closed-loop; fresh HTTP connection per request",
+  "requests": 30,
+  "valid_responses": 30,
+  "elapsed_s": 0.017132541,
+  "requests_per_s": 1751.0537403646078,
+  "output_tokens_per_s": null,
+  "client_rtt_ms": {
+    "p50": 0.5564585,
+    "p95": 0.6267497,
+    "p99": 0.64352
+  },
+  "echo_client_rtt_ms": {
+    "p50": 0.548458,
+    "p95": 0.5502211,
+    "p99": 0.55037782
+  },
+  "run": {
+    "backend": "mock",
+    "device": "cpu",
+    "model": null,
+    "revision": null,
+    "precision": null,
+    "max_new_tokens": null,
+    "is_mock": true
+  },
+  "python": "3.12.5",
+  "dataset_sha256": "efcd9d71ae02a2becbbe3c578d6ae5640fb8856bad134a69b5ffce9e7889bef4",
+  "warmup_requests": 2,
+  "cold_request": {
+    "sequence": 1,
+    "response": "HOLD",
+    "label": "HOLD",
+    "valid_label": true,
+    "input_format": "simulated-json-v1",
+    "prompt_sha256": "33dce1df00eeb5314e2fd56a2d0f4fbcee1a3842370610706e150a58e07a23dc",
+    "prompt_template_sha256": "40f62a54de853579d96193f987ef0068a8c796c109f6a7fa69a38d7172f34fe4",
+    "run": {
+      "backend": "mock",
+      "device": "cpu",
+      "model": null,
+      "revision": null,
+      "precision": null,
+      "max_new_tokens": null,
+      "is_mock": true
+    },
+    "metrics": {
+      "decode_ms": 0.258084,
+      "prompt_ms": 0.004375,
+      "tokenize_ms": 0.000958,
+      "preprocessing_ms": 0.263417,
+      "inference_ms": 0.005,
+      "detokenize_ms": 0.000292,
+      "pipeline_ms": 0.268709,
+      "inference_ttft_ms": null,
+      "input_tokens": null,
+      "output_tokens": null
+    },
+    "server_handler_ms": 0.298291,
+    "client_rtt_ms": 30.142958,
+    "outside_handler_ms": 29.844667
+  },
+  "dataset_events": 3,
+  "note": "Echo is a separate no-inference RTT baseline, not pure network latency. No host-clock subtraction."
+}

@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nic-software-baseline"
+version = "0.1.0"
+description = "Local software prototype for the FPGA versus cloud inference comparison"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+cpu = ["torch>=2.2,<3", "transformers>=4.56,<5"]
+
+[tool.setuptools.packages.find]
+include = ["nic_pipeline*"]

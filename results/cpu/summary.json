@@ -1,0 +1,115 @@
+{
+  "measurement_kind": "cpu-reference",
+  "load_model": "sequential-closed-loop; fresh HTTP connection per request",
+  "requests": 9,
+  "valid_responses": 9,
+  "elapsed_s": 2.650258167,
+  "requests_per_s": 3.3958955818208785,
+  "output_tokens_per_s": 6.791791163641757,
+  "client_rtt_ms": {
+    "p50": 292.729125,
+    "p95": 327.6523166,
+    "p99": 341.06359692
+  },
+  "echo_client_rtt_ms": {
+    "p50": 0.725666,
+    "p95": 0.8397788,
+    "p99": 0.8499221600000001
+  },
+  "run": {
+    "backend": "huggingface-cpu",
+    "device": "cpu",
+    "model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+    "precision": "float32",
+    "max_new_tokens": 4,
+    "is_mock": false,
+    "torch_version": "2.15.0",
+    "transformers_version": "4.57.6",
+    "do_sample": false,
+    "prompt_format": "qwen-chat-v1",
+    "quantization": null,
+    "num_beams": 1,
+    "torch_threads": 4,
+    "attention": "eager",
+    "eos_token_id": [
+      151645,
+      151643
+    ],
+    "bos_token_id": 151643,
+    "pad_token_id": 151645,
+    "use_cache": true,
+    "server_platform": {
+      "system": "Darwin",
+      "release": "24.5.0",
+      "machine": "arm64"
+    },
+    "chat_template_sha256": "cd8e9439f0570856fd70470bf8889ebd8b5d1107207f67a5efb46e342330527f",
+    "snapshot_source": "local-unverified"
+  },
+  "python": "3.12.5",
+  "client_platform": {
+    "system": "Darwin",
+    "release": "24.5.0",
+    "machine": "arm64"
+  },
+  "dataset_sha256": "efcd9d71ae02a2becbbe3c578d6ae5640fb8856bad134a69b5ffce9e7889bef4",
+  "warmup_requests": 2,
+  "cold_request": {
+    "sequence": 1,
+    "response": "BUY",
+    "label": "BUY",
+    "valid_label": true,
+    "input_format": "simulated-json-v1",
+    "prompt_sha256": "33dce1df00eeb5314e2fd56a2d0f4fbcee1a3842370610706e150a58e07a23dc",
+    "prompt_template_sha256": "40f62a54de853579d96193f987ef0068a8c796c109f6a7fa69a38d7172f34fe4",
+    "run": {
+      "backend": "huggingface-cpu",
+      "device": "cpu",
+      "model": "Qwen/Qwen2.5-0.5B-Instruct",
+      "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+      "precision": "float32",
+      "max_new_tokens": 4,
+      "is_mock": false,
+      "torch_version": "2.15.0",
+      "transformers_version": "4.57.6",
+      "do_sample": false,
+      "prompt_format": "qwen-chat-v1",
+      "quantization": null,
+      "num_beams": 1,
+      "torch_threads": 4,
+      "attention": "eager",
+      "eos_token_id": [
+        151645,
+        151643
+      ],
+      "bos_token_id": 151643,
+      "pad_token_id": 151645,
+      "use_cache": true,
+      "server_platform": {
+        "system": "Darwin",
+        "release": "24.5.0",
+        "machine": "arm64"
+      },
+      "chat_template_sha256": "cd8e9439f0570856fd70470bf8889ebd8b5d1107207f67a5efb46e342330527f",
+      "snapshot_source": "local-unverified"
+    },
+    "metrics": {
+      "decode_ms": 0.019375,
+      "prompt_ms": 0.003917,
+      "tokenize_ms": 1.417916,
+      "preprocessing_ms": 1.441208,
+      "inference_ms": 863.430959,
+      "detokenize_ms": 0.332875,
+      "pipeline_ms": 865.205042,
+      "inference_ttft_ms": 788.613667,
+      "input_tokens": 100,
+      "output_tokens": 2
+    },
+    "server_handler_ms": 865.287792,
+    "client_rtt_ms": 948.708417,
+    "outside_handler_ms": 83.42062500000009
+  },
+  "dataset_events": 3,
+  "note": "Echo is a separate no-inference RTT baseline, not pure network latency. No host-clock subtraction."
+}
