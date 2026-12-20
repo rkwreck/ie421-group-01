@@ -46,4 +46,8 @@ Golden frames come from `scripts/generate_assets.py` (`--eth-only` regenerates t
 
 ## Integration boundary
 
-The teammate RX block must strip Ethernet/IP/UDP and present only the UDP payload plus metadata. On the TX side, the framer's 64-bit `eth_*` stream must be adapted to the MAC: the U55C CMAC uses a 512-bit segmented interface at 322 MHz, so a width converter and clock-domain crossing are still required. No clock-domain crossing, MAC, CMAC, packet buffer, PCIe, HBM controller, pin mapping, or board shell is included here.
+`smartnic_rx_top` accepts a simulated 64-bit MAC-client stream on `mac_rx_tdata`, `mac_rx_tvalid`, `mac_rx_tready`, `mac_rx_tkeep`, `mac_rx_tlast` and single-bit frame error `mac_rx_tuser`. It strips Ethernet II, IPv4, UDP and any Ethernet padding. Its UDP payload and metadata outputs connect directly to `smartnic_processing_top`. See [RX protocol contract](RX_PROTOCOL_CONTRACT.md) for accepted framing and rejection rules.
+
+`smartnic_rx_processing_top` exposes the MAC-client input and forwards the processing subsystem's reply configuration and UDP output ports. Both stages share `clk` and a synchronous active-low `rst_n`. On the transmit side, `eth_ipv4_tx_framer` accepts the emitted UDP datagram and adds Ethernet II and IPv4 framing (see above); `smartnic_eth_top` is processing plus TX. A single top that chains RX, processing, and TX is the next integration step.
+
+The 64-bit RX and TX streams must still be adapted to the MAC: the U55C CMAC uses a 512-bit segmented interface at 322 MHz, so width converters and clock-domain crossings are still required. No clock-domain crossing, MAC, CMAC, PCIe, HBM controller, pin mapping, or board shell is included here.

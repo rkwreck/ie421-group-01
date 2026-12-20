@@ -34,3 +34,6 @@ docs/IMPLEMENTATION_PROMPT.md
 # Local evidence/build reports
 results/
 vivado_agentic_ai_reports/
+
+# Generated RX vectors. Regenerate with scripts/generate_rx_vectors.py.
+fixtures/generated/rx_*
