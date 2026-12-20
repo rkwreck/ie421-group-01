@@ -1,5 +1,5 @@
 param(
-  [ValidateSet("unit", "mock", "real", "upstream", "lint", "all")]
+  [ValidateSet("unit", "rx", "mock", "rxmock", "real", "rxreal", "upstream", "lint", "all")]
   [string]$Mode = "unit",
   [string]$VivadoBin = "C:\AMDDesignTools\2025.2.1\Vivado\bin",
   [string]$Python = "C:\AMDDesignTools\2025.2.1\tps\win64\python-3.13.0\python.exe"
@@ -45,6 +45,13 @@ $project = @(
   "rtl/inference_scheduler.sv",
   "rtl/smartnic_processing_top.sv"
 )
+$rx = @(
+  "rtl/rx_frame_buffer.sv",
+  "rtl/ethernet_parser.sv",
+  "rtl/ipv4_parser.sv",
+  "rtl/udp_parser.sv",
+  "rtl/smartnic_rx_top.sv"
+)
 
 function Invoke-Checked([string]$Label, [scriptblock]$Command) {
   & $Command
@@ -58,7 +65,10 @@ function Invoke-Xsim([string]$Top, [string[]]$Sources) {
   Invoke-Checked "xvlog $Top" { & $xvlog -sv @Sources }
   Invoke-Checked "xelab $Top" { & $xelab $Top -s $snapshot }
   Invoke-Checked "xsim $Top" { & $xsim $snapshot -runall -log $log }
-  if (-not (Select-String -Quiet -LiteralPath $log -Pattern "TEST_PASS")) {
+  if (Select-String -Quiet -LiteralPath $log -Pattern '^\s*(Fatal:|ERROR:)') {
+    throw "$Top reported a simulation failure; inspect $log"
+  }
+  if (-not (Select-String -Quiet -LiteralPath $log -Pattern "^TEST_PASS\b")) {
     throw "$Top completed without a TEST_PASS marker; inspect $log"
   }
   Write-Host "PASS $Top ($log)"
@@ -67,6 +77,15 @@ function Invoke-Xsim([string]$Top, [string[]]$Sources) {
 function Invoke-Assets {
   Invoke-Checked "asset generation" { & $Python scripts/generate_assets.py }
   Invoke-Checked "independent model reference" { & $Python scripts/model_reference.py }
+}
+
+function Invoke-RxAssets {
+  Invoke-Checked "independent RX vector generation" { & $Python scripts/generate_rx_vectors.py }
+}
+
+function Invoke-Rx {
+  Invoke-Xsim "tb_rx_parsers" @("rtl/ethernet_parser.sv", "rtl/ipv4_parser.sv", "rtl/udp_parser.sv", "tb/tb_rx_parsers.sv")
+  Invoke-Xsim "tb_smartnic_rx_top" ($rx + @("tb/tb_smartnic_rx_top.sv"))
 }
 
 function Invoke-Unit {
@@ -80,9 +99,17 @@ function Invoke-Mock {
   Invoke-Xsim "tb_smartnic_processing_mock" ($upstream + $project + @("tb/tb_smartnic_processing_mock.sv"))
 }
 
+function Invoke-RxMock {
+  Invoke-Xsim "tb_smartnic_rx_processing_mock" ($upstream + $project + $rx + @("rtl/smartnic_rx_processing_top.sv", "tb/tb_smartnic_rx_processing_mock.sv"))
+}
+
 function Invoke-Real {
   Invoke-Xsim "tb_llm_stream_wrapper_real" ($upstream + $project + @("tb/tb_llm_stream_wrapper_real.sv"))
   Invoke-Xsim "tb_smartnic_processing_real" ($upstream + $project + @("tb/tb_smartnic_processing_real.sv"))
+}
+
+function Invoke-RxReal {
+  Invoke-Xsim "tb_smartnic_rx_processing_real" ($upstream + $project + $rx + @("rtl/smartnic_rx_processing_top.sv", "tb/tb_smartnic_rx_processing_real.sv"))
 }
 
 function Invoke-Upstream {
@@ -96,16 +123,19 @@ function Invoke-Lint {
   }
 }
 
-if (-not (Test-Path -LiteralPath "third_party/tiny-llm-fpga/rtl/llm_top.v")) {
+if ($Mode -ne "rx" -and -not (Test-Path -LiteralPath "third_party/tiny-llm-fpga/rtl/llm_top.v")) {
   throw "Pinned Tiny LLM tree is missing. Run scripts/fetch_upstream.ps1 first."
 }
 
 switch ($Mode) {
   "unit"     { Invoke-Assets; Invoke-Unit }
+  "rx"       { Invoke-RxAssets; Invoke-Rx }
   "mock"     { Invoke-Assets; Invoke-Mock }
+  "rxmock"   { Invoke-Assets; Invoke-RxAssets; Invoke-RxMock }
   "real"     { Invoke-Assets; Invoke-Real }
+  "rxreal"   { Invoke-Assets; Invoke-RxAssets; Invoke-RxReal }
   "upstream" { Invoke-Upstream }
   "lint"     { Invoke-Lint }
-  "all"      { Invoke-Assets; Invoke-Unit; Invoke-Mock; Invoke-Real; Invoke-Upstream; Invoke-Lint }
+  "all"      { Invoke-Assets; Invoke-RxAssets; Invoke-Unit; Invoke-Rx; Invoke-Mock; Invoke-RxMock; Invoke-Real; Invoke-RxReal; Invoke-Upstream; Invoke-Lint }
 }
 Write-Host "REGRESSION_PASS mode=$Mode"
