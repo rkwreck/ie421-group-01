@@ -24,4 +24,6 @@ The formatter emits an RFC 768 UDP datagram: the 8-byte UDP header, 12 bytes of 
 
 ## Integration boundary
 
-The teammate RX block must strip Ethernet/IP/UDP and present only the UDP payload plus metadata. The teammate TX block must accept the emitted UDP datagram plus IP metadata and add lower-layer framing. No clock-domain crossing, MAC, CMAC, packet buffer, PCIe, HBM controller, pin mapping, or board shell is included here.
+`smartnic_rx_top` accepts a simulated 64-bit MAC-client stream on `mac_rx_tdata`, `mac_rx_tvalid`, `mac_rx_tready`, `mac_rx_tkeep`, `mac_rx_tlast` and single-bit frame error `mac_rx_tuser`. It strips Ethernet II, IPv4, UDP and any Ethernet padding. Its UDP payload and metadata outputs connect directly to `smartnic_processing_top`. See [RX protocol contract](RX_PROTOCOL_CONTRACT.md) for accepted framing and rejection rules.
+
+`smartnic_rx_processing_top` exposes the MAC-client input and forwards the processing subsystem's reply configuration and UDP output ports. Both stages share `clk` and a synchronous active-low `rst_n`. The teammate TX block accepts the emitted UDP datagram and adds lower-layer framing.
