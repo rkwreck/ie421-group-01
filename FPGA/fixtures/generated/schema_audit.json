@@ -1,0 +1,22 @@
+{
+  "schema_id": 1,
+  "version": 13,
+  "description": "20230411",
+  "template_id": 46,
+  "root_block_length": 11,
+  "mbp_block_length": 32,
+  "mbo_block_length": 24,
+  "price_exponent": -9,
+  "schema_subset_sha256": "68eff534cd87da8c7588159e83611d31f3d1c1113c966c13b17b7c186646c228",
+  "field_offsets": {
+    "MDEntryPx": 0,
+    "MDEntrySize": 8,
+    "SecurityID": 12,
+    "RptSeq": 16,
+    "NumberOfOrders": 20,
+    "MDPriceLevel": 24,
+    "MDUpdateAction": 25,
+    "MDEntryType": 26,
+    "TradeableSize": 27
+  }
+}

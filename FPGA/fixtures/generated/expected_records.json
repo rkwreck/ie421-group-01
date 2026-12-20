@@ -1,0 +1,26 @@
+[
+  {
+    "price_mantissa": -123456789,
+    "price_exponent": -9,
+    "quantity": 10,
+    "security_id": -42,
+    "rpt_seq": 7,
+    "number_of_orders": 3,
+    "price_level": 1,
+    "update_action": 0,
+    "entry_type": "0",
+    "packet_seq": 270544960
+  },
+  {
+    "price_mantissa": 987654321,
+    "price_exponent": -9,
+    "quantity": 20,
+    "security_id": 123,
+    "rpt_seq": 8,
+    "number_of_orders": 4,
+    "price_level": 2,
+    "update_action": 1,
+    "entry_type": "1",
+    "packet_seq": 270544960
+  }
+]

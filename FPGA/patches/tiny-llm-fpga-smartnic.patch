@@ -1,0 +1,214 @@
+diff --git a/rtl/attn_half.v b/rtl/attn_half.v
+--- a/rtl/attn_half.v
++++ b/rtl/attn_half.v
+@@ -79,5 +79,5 @@ module attn_half (
+     wire [7:0]          rms_o_addr;
+     wire signed [31:0]  rms_o_data;
+     reg [31:0] rms_rom [0:319];
+-    initial $readmemh("C:/work/llm-fpga/rtl/mem/rms_att.mem", rms_rom);
++    initial $readmemh("third_party/tiny-llm-fpga/rtl/mem/rms_att.mem", rms_rom);
+     always @(posedge clk) rms_w_in <= rms_rom[layer_r * 64 + rms_w_addr];
+diff --git a/rtl/attn_head.v b/rtl/attn_head.v
+--- a/rtl/attn_head.v
++++ b/rtl/attn_head.v
+@@ -2,5 +2,5 @@
+ module attn_head #(
+     parameter QW       = 24,
+     parameter MAXN     = 512,
+-    parameter EXP_FILE = "C:/work/llm-fpga/rtl/mem/exp_lut.mem"
++    parameter EXP_FILE = "third_party/tiny-llm-fpga/rtl/mem/exp_lut.mem"
+ )(
+diff --git a/rtl/ffn_gate.v b/rtl/ffn_gate.v
+--- a/rtl/ffn_gate.v
++++ b/rtl/ffn_gate.v
+@@ -2,5 +2,5 @@
+ module ffn_gate #(
+     parameter QW       = 24,
+     parameter N        = 172,
+-    parameter SIG_FILE = "C:/work/llm-fpga/rtl/mem/sig_lut.mem"
++    parameter SIG_FILE = "third_party/tiny-llm-fpga/rtl/mem/sig_lut.mem"
+ )(
+diff --git a/rtl/ffn_half.v b/rtl/ffn_half.v
+--- a/rtl/ffn_half.v
++++ b/rtl/ffn_half.v
+@@ -63,5 +63,5 @@ module ffn_half (
+     wire [7:0]          rms_o_addr;
+     wire signed [31:0]  rms_o_data;
+     reg [31:0] rms_rom [0:319];
+-    initial $readmemh("C:/work/llm-fpga/rtl/mem/rms_ffn.mem", rms_rom);
++    initial $readmemh("third_party/tiny-llm-fpga/rtl/mem/rms_ffn.mem", rms_rom);
+     always @(posedge clk) rms_w_in <= rms_rom[layer_r * 64 + rms_w_addr];
+diff --git a/rtl/head_unit.v b/rtl/head_unit.v
+--- a/rtl/head_unit.v
++++ b/rtl/head_unit.v
+@@ -1,2 +1,7 @@
+ `timescale 1ns/1ps
+-module head_unit (
++module head_unit #(
++    parameter CONSTRAINED = 0,
++    parameter [8:0] LABEL0_ID = 9'd447, // A -> BUY
++    parameter [8:0] LABEL1_ID = 9'd445, // B -> SELL
++    parameter [8:0] LABEL2_ID = 9'd457  // C -> HOLD
++) (
+@@ -32,4 +37,4 @@ module head_unit (
+     wire [7:0]         rms_o_addr;
+     wire signed [31:0] rms_o_data;
+     reg [31:0] rms_rom [0:63];
+-    initial $readmemh("C:/work/llm-fpga/rtl/mem/rms_final.mem", rms_rom);
++    initial $readmemh("third_party/tiny-llm-fpga/rtl/mem/rms_final.mem", rms_rom);
+@@ -55,11 +60,18 @@ module head_unit (
+     // ---- capture rmsnorm output, running argmax over the logits ----
+     reg signed [31:0] best;
++    reg signed [31:0] label0_score, label1_score, label2_score;
+     reg [8:0]         bidx;
+     always @(posedge clk) begin
+         if (rms_o_we) xb_buf[rms_o_addr[5:0]] <= rms_o_data[23:0];
+         if (am_clr) begin
+             best <= 32'sh80000000; bidx <= 9'd0;
++            label0_score <= 32'sh80000000;
++            label1_score <= 32'sh80000000;
++            label2_score <= 32'sh80000000;
+         end else if (lin_o_we && (lin_o_data > best)) begin
+             best <= lin_o_data; bidx <= lin_o_addr[8:0];
+         end
++        if (lin_o_we && lin_o_addr[8:0] == LABEL0_ID) label0_score <= lin_o_data;
++        if (lin_o_we && lin_o_addr[8:0] == LABEL1_ID) label1_score <= lin_o_data;
++        if (lin_o_we && lin_o_addr[8:0] == LABEL2_ID) label2_score <= lin_o_data;
+     end
+@@ -96,5 +108,15 @@ module head_unit (
+                 H_L_GO: begin l_start <= 1'b1; state <= H_L_W; end
+                 H_L_W:  if (lin_done) begin wcnt <= 4'd3; nxt <= H_FIN; state <= H_DLY; end
+                 H_FIN: begin
+-                    tok <= bidx; done <= 1'b1; busy <= 1'b0; state <= H_IDLE;
++                    if (!CONSTRAINED) begin
++                        tok <= bidx;
++                    end else if ((label0_score >= label1_score) &&
++                                 (label0_score >= label2_score)) begin
++                        tok <= LABEL0_ID;
++                    end else if (label1_score >= label2_score) begin
++                        tok <= LABEL1_ID;
++                    end else begin
++                        tok <= LABEL2_ID;
++                    end
++                    done <= 1'b1; busy <= 1'b0; state <= H_IDLE;
+                 end
+diff --git a/rtl/llm_top.v b/rtl/llm_top.v
+--- a/rtl/llm_top.v
++++ b/rtl/llm_top.v
+@@ -1,2 +1,7 @@
+ `timescale 1ns/1ps
+-module llm_top (
++module llm_top #(
++    parameter CONSTRAINED = 0,
++    parameter [8:0] LABEL0_ID = 9'd447,
++    parameter [8:0] LABEL1_ID = 9'd445,
++    parameter [8:0] LABEL2_ID = 9'd457
++) (
+@@ -21,3 +26,3 @@ module llm_top (
+     // ---- embedding table (computed in Python, bit-exact) ----
+     reg [31:0] emb_rom [0:32767];
+-    initial $readmemh("C:/work/llm-fpga/rtl/mem/emb_x.mem", emb_rom);
++    initial $readmemh("third_party/tiny-llm-fpga/rtl/mem/emb_x.mem", emb_rom);
+@@ -56,4 +61,7 @@ module llm_top (
+     // ---- head: final rmsnorm + wcls + argmax ----
+     wire [8:0] h_tok;
+     wire       h_done;
+-    head_unit uh (
++    head_unit #(
++        .CONSTRAINED(CONSTRAINED),
++        .LABEL0_ID(LABEL0_ID), .LABEL1_ID(LABEL1_ID), .LABEL2_ID(LABEL2_ID)
++    ) uh (
+diff --git a/rtl/rmsnorm_unit.v b/rtl/rmsnorm_unit.v
+--- a/rtl/rmsnorm_unit.v
++++ b/rtl/rmsnorm_unit.v
+@@ -4,5 +4,5 @@ module rmsnorm_unit #(
+     parameter LOG2DIM  = 6,
+     parameter XW       = 24,
+     parameter EPS      = 168,
+-    parameter RSQ_FILE = "C:/work/llm-fpga/rtl/mem/rsq_lut.mem"
++    parameter RSQ_FILE = "third_party/tiny-llm-fpga/rtl/mem/rsq_lut.mem"
+ )(
+diff --git a/rtl/rope_unit.v b/rtl/rope_unit.v
+--- a/rtl/rope_unit.v
++++ b/rtl/rope_unit.v
+@@ -3,6 +3,6 @@ module rope_unit #(
+     parameter VW       = 24,
+     parameter VMAX     = 64,
+     parameter LOG2HSH  = 2,     // log2(head_size/2); head_size = 8
+-    parameter COS_FILE = "C:/work/llm-fpga/rtl/mem/rope_cos.mem",
+-    parameter SIN_FILE = "C:/work/llm-fpga/rtl/mem/rope_sin.mem"
++    parameter COS_FILE = "third_party/tiny-llm-fpga/rtl/mem/rope_cos.mem",
++    parameter SIN_FILE = "third_party/tiny-llm-fpga/rtl/mem/rope_sin.mem"
+ )(
+diff --git a/rtl/weight_store.v b/rtl/weight_store.v
+--- a/rtl/weight_store.v
++++ b/rtl/weight_store.v
+@@ -31,20 +31,20 @@ module weight_store #(
+     reg [P*MW-1:0] m_wc [0:7];
+ 
+     initial begin
+-        $readmemh("C:/work/llm-fpga/rtl/mem/wq_p.mem",   r_wq);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/wk_p.mem",   r_wk);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/wv_p.mem",   r_wv);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/wo_p.mem",   r_wo);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/w1_p.mem",   r_w1);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/w3_p.mem",   r_w3);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/w2_p.mem",   r_w2);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/wcls_p.mem", r_wc);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/wq_mp.mem",   m_wq);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/wk_mp.mem",   m_wk);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/wv_mp.mem",   m_wv);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/wo_mp.mem",   m_wo);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/w1_mp.mem",   m_w1);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/w3_mp.mem",   m_w3);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/w2_mp.mem",   m_w2);
+-        $readmemh("C:/work/llm-fpga/rtl/mem/wcls_mp.mem", m_wc);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/wq_p.mem",   r_wq);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/wk_p.mem",   r_wk);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/wv_p.mem",   r_wv);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/wo_p.mem",   r_wo);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/w1_p.mem",   r_w1);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/w3_p.mem",   r_w3);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/w2_p.mem",   r_w2);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/wcls_p.mem", r_wc);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/wq_mp.mem",   m_wq);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/wk_mp.mem",   m_wk);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/wv_mp.mem",   m_wv);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/wo_mp.mem",   m_wo);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/w1_mp.mem",   m_w1);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/w3_mp.mem",   m_w3);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/w2_mp.mem",   m_w2);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/wcls_mp.mem", m_wc);
+     end
+diff --git a/tb/tb_llm_top.v b/tb/tb_llm_top.v
+--- a/tb/tb_llm_top.v
++++ b/tb/tb_llm_top.v
+@@ -1,2 +1,2 @@
+ `timescale 1ns/1ps
+-`include "C:/work/llm-fpga/rtl/mem/top_params.vh"
++`include "third_party/tiny-llm-fpga/rtl/mem/top_params.vh"
+@@ -24,6 +24,6 @@ module tb_llm_top;
+     always @(posedge clk) if (busy) cyc = cyc + 1;
+ 
+     initial begin
+-        $readmemh("C:/work/llm-fpga/rtl/mem/top_tok.mem", tokf, 0, `TOP_N-1);
++        $readmemh("third_party/tiny-llm-fpga/rtl/mem/top_tok.mem", tokf, 0, `TOP_N-1);
+         errors = 0; cyc = 0; total_cyc = 0; cur = 9'd1;
+-        fd = $fopen("C:/work/llm-fpga/golden/tokens_chip.txt", "w");
++        fd = $fopen("third_party/tiny-llm-fpga/golden/tokens_chip.txt", "w");
+@@ -50,10 +50,11 @@ module tb_llm_top;
+             cur = token_out;
+         end
+         $fclose(fd);
+-        if (errors == 0)
+-            $display("ALL PASS: chip generated %0d tokens, all equal to the integer model, avg %0d cycles/token",
++        if (errors == 0) begin
++            $display("TEST_PASS: chip generated %0d tokens, all equal to the integer model, avg %0d cycles/token",
+                      `TOP_N, total_cyc / `TOP_N);
+-        else
+-            $display("FAIL: first mismatch above");
++        end else begin
++            $fatal(1, "TEST_FAIL: first mismatch above");
++        end
+         $finish;
+     end

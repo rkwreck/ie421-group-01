@@ -1,0 +1,36 @@
+# Downloaded checkpoints/tokenizers (redistribution not assumed).
+artifacts/model/
+
+# Re-fetchable upstream working trees; patches and pins are tracked separately.
+third_party/FastMM/
+third_party/tiny-llm-fpga/
+
+# Vivado/XSim generated state and transient logs.
+.Xil/
+.vivado-ai/
+xsim.dir/
+work/
+*.jou
+*.pb
+*.wdb
+*.backup.log
+dfx_runtime.txt
+xvlog.log
+xelab.log
+xsim.log
+results_*.log
+vivado_agentic_ai_reports/rtl-lint/vivado.log
+
+# Python caches.
+__pycache__/
+*.pyc
+
+# Agent instructions and local tooling
+.agents/
+AGENTS.md
+docs/IMPLEMENTATION_PROMPT.md
+.vivado-ai/
+
+# Local evidence/build reports
+results/
+vivado_agentic_ai_reports/
