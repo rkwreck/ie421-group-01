@@ -6,7 +6,7 @@ The study evaluates a host-independent processing path in RTL simulation. The in
 | --- | --- | --- |
 | Ethernet receive | The processing testbench supplies UDP payload bytes and metadata directly. | Connect the RX parser and replay an Ethernet-encapsulated fixture through it. |
 | CME decode and inference | The processing RTL covers Template 46 records, FIFO scheduling, tokenizer, and pinned integer TinyStories inference. Unit and integration evidence is documented. | Run the real core through the integrated RX and TX blocks and retain the exact response checks. |
-| Network response | The processing subsystem emits a UDP datagram and separate IPv4 metadata. | Add IPv4 and Ethernet framing and check exact output frames at the external transmit interface. |
+| Network response | `eth_ipv4_tx_framer` adds Ethernet II and IPv4 framing to the UDP datagram. `smartnic_eth_top` produces exact 60-byte response frames from the real core in simulation; a host-side validator is in `nic_pipeline/tx_receiver.py`. | Confirm the benches in XSim, then adapt the 64-bit frame stream to the MAC interface (width conversion and clock crossing). |
 | Evaluation | Existing XSim runs establish subsystem correctness, core cycles, completion timestamps, and mock FIFO stress. | Collect accepted-beat latency, response rate, and stall counts. Use the matching fixture and signal boundary for any comparisons. |
 
 ## Evaluation

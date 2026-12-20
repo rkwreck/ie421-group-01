@@ -51,7 +51,7 @@ def summarize(directory):
     if start is not None and start >= completions[0][1]:
         raise ValueError("Packet ingress must precede the response completions")
     window_cycles = completions[-1][1] - start if start is not None else None
-    return {
+    report = {
         "measurement_kind": "rtl_behavioral_simulation",
         "nominal_clock_hz": clock_hz,
         "isolated_real_core": core,
@@ -72,6 +72,39 @@ def summarize(directory):
             ),
         },
         "mock_fifo_stress": {"datagrams": int(mock[0][0]), "fifo_full_cycles": int(mock[0][1])},
+    }
+    if (directory / "tb_smartnic_eth_real.log").exists():
+        report["real_ethernet_path"] = summarize_ethernet(directory, completions, clock_hz)
+    return report
+
+
+def summarize_ethernet(directory, udp_completions, clock_hz):
+    """Optional: the same fixture through smartnic_eth_top, ending at the Ethernet frame."""
+    log = read_passed_log(directory, "tb_smartnic_eth_real")
+    frames = [
+        (int(frame), int(cycle))
+        for frame, cycle in re.findall(r"^ETH_FRAME frame=(\d+) cycles=(\d+)$", log, re.MULTILINE)
+    ]
+    ingress = re.findall(r"^ETH_INGRESS cycle=(\d+)$", log, re.MULTILINE)
+    if ([index for index, _ in frames] != [0, 1] or frames[0][1] >= frames[1][1]
+            or len(ingress) != 1 or int(ingress[0]) >= frames[0][1]):
+        raise ValueError("Expected one ingress marker and two ordered Ethernet frames")
+    start = int(ingress[0])
+    window = frames[-1][1] - start
+    return {
+        "first_accepted_rx_payload_cycle": start,
+        "frames": [
+            {"frame": index, "frame_bytes": 60, "completion_cycle": cycle,
+             "latency_cycles": cycle - start,
+             "simulated_latency_ms": (cycle - start) * 1000 / clock_hz,
+             # The two benches apply their readiness pattern at different outputs
+             # (UDP vs Ethernet), so this difference is framing plus backpressure,
+             # not an isolated framer latency.
+             "cycles_after_udp_bench_completion": cycle - udp_completions[index][1]}
+            for index, cycle in frames
+        ],
+        "fixture_window_cycles": window,
+        "fixture_frames_per_simulated_second": len(frames) * clock_hz / window,
     }
 
 

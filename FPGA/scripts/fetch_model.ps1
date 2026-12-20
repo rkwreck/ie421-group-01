@@ -13,6 +13,6 @@ foreach ($name in $expected.Keys) {
   $path = Join-Path $dest $name
   Invoke-WebRequest -Uri "$base/$name" -OutFile $path
   $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToLowerInvariant()
-  if ($actual -ne $expected[$name]) { throw "SHA-256 mismatch for $name: $actual" }
+  if ($actual -ne $expected[$name]) { throw "SHA-256 mismatch for ${name}: $actual" }
 }
 Write-Host "MODEL_FETCH_PASS $dest"

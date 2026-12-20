@@ -22,6 +22,28 @@ The formatter emits an RFC 768 UDP datagram: the 8-byte UDP header, 12 bytes of 
 
 `tx_tvalid/tx_tready` is a standard 64-bit beat handshake; `tx_tkeep` qualifies bytes and `tx_tlast` marks the datagram's final beat. TX metadata has its own handshake. Exact 23/24-byte datagrams are exported in `fixtures/generated/udp_*.mem` and `udp_expected.json`.
 
+## Ethernet/IPv4 framing (`eth_ipv4_tx_framer`)
+
+`rtl/eth_ipv4_tx_framer.sv` (Thomas) consumes the formatter's datagram stream and TX metadata unchanged and emits a complete Ethernet II frame, excluding preamble/SFD and FCS, which the MAC adds. `rtl/smartnic_eth_top.sv` is `smartnic_processing_top` with the framer attached; its `eth_*` stream is the subsystem's output.
+
+| Bytes | Field | Value |
+|---|---|---|
+| 0-5 / 6-11 | Destination / source MAC | `cfg_dst_mac` / `cfg_src_mac`, sampled per frame |
+| 12-13 | EtherType | `0x0800` |
+| 14-33 | IPv4 header | version 4, IHL 5, DSCP/ECN 0, total length = 20 + UDP length, identification counts from 0 after reset, DF set, TTL `IP_TTL` (default 64), protocol 17, header checksum, addresses from TX metadata |
+| 34- | UDP datagram | formatter output, unmodified |
+| to 59 | Padding | zeros up to the 60-byte Ethernet minimum |
+
+Both responses are 24-byte or smaller datagrams, so every response frame is 60 bytes: 8 beats, final `tkeep = 0x0f`. The output is a packed 64-bit stream (first byte in lane 0, full beats except the last, contiguous `tkeep`). The 34-byte header shifts payload by two lanes: output beat `k >= 4` carries input beat `k-4` in lanes 2-7; lanes 0-1 hold header bytes 32-33 on beat 4 and the previous input beat's lanes 6-7 on later beats.
+
+Metadata is accepted only while idle, then the four header beats are sent without waiting for payload. Payload is forwarded combinationally (`s_tready` depends on `m_tready`) with no extra cycle; a downstream AXI-stream register slice can be added for timing. The IPv4 length is committed from `s_udp_len`, which is therefore authoritative: short input is zero-filled, long input is drained, and a final-beat `tkeep` mismatch follows `s_udp_len`; each such frame increments `length_error_count` once. Metadata with a UDP length outside 8-1480 (1500-byte MTU) is dropped together with its payload and counted in `dropped_frames`. Every metadata beat, dropped or not, must be followed by exactly one payload packet; `udp_formatter` guarantees this. `frames_sent` counts emitted frames; `busy` (`eth_framer_busy` on the top) is high from metadata acceptance to the end of the frame or drain.
+
+Golden frames come from `scripts/generate_assets.py` (`--eth-only` regenerates them without the tokenizer): `eth_in.mem`/`eth_out.mem` with per-case lengths, `eth_expected.json`, and `eth_system_expected.mem` for the end-to-end test. The goldens were cross-checked with scapy.
+
+## Host receiver
+
+`nic_pipeline/tx_receiver.py` validates frames offline (`python -m nic_pipeline.tx_receiver decode <file.mem>`, checking every length, padding, and checksum) and receives responses on a UDP socket (`listen`). `ResponseTracker` matches responses to requests by (`packet_seq`, `security_id`, `rpt_seq`) and reports latency from local monotonic timestamps plus label agreement with a reference.
+
 ## Integration boundary
 
-The teammate RX block must strip Ethernet/IP/UDP and present only the UDP payload plus metadata. The teammate TX block must accept the emitted UDP datagram plus IP metadata and add lower-layer framing. No clock-domain crossing, MAC, CMAC, packet buffer, PCIe, HBM controller, pin mapping, or board shell is included here.
+The teammate RX block must strip Ethernet/IP/UDP and present only the UDP payload plus metadata. On the TX side, the framer's 64-bit `eth_*` stream must be adapted to the MAC: the U55C CMAC uses a 512-bit segmented interface at 322 MHz, so a width converter and clock-domain crossing are still required. No clock-domain crossing, MAC, CMAC, packet buffer, PCIe, HBM controller, pin mapping, or board shell is included here.

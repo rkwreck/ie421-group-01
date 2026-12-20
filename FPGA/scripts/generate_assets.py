@@ -154,6 +154,91 @@ def write_mem(path: Path, data: bytes) -> None:
     path.write_text("".join(f"{b:02x}\n" for b in data), encoding="ascii")
 
 
+# Transmit-path framing goldens (eth_ipv4_tx_framer). Locally administered MACs.
+ETH_SRC_MAC = bytes.fromhex("020000000001")
+ETH_DST_MAC = bytes.fromhex("020000000002")
+IP_TTL = 64
+ETH_MIN_FRAME = 60  # minimum Ethernet frame length excluding the 4-byte FCS
+
+
+def udp_datagram(src_ip: int, dst_ip: int, src_port: int, dst_port: int,
+                 payload: bytes) -> bytes:
+    """Generic RFC 768 datagram with pseudo-header checksum (zero mapped to 0xffff)."""
+    length = 8 + len(payload)
+    udp = bytearray(struct.pack("!HHHH", src_port, dst_port, length, 0) + payload)
+    data = struct.pack("!IIBBH", src_ip, dst_ip, 0, 17, length) + bytes(udp)
+    if len(data) & 1:
+        data += b"\x00"
+    total = sum((data[i] << 8) | data[i + 1] for i in range(0, len(data), 2))
+    while total >> 16:
+        total = (total & 0xFFFF) + (total >> 16)
+    csum = (~total) & 0xFFFF
+    struct.pack_into("!H", udp, 6, csum or 0xFFFF)
+    return bytes(udp)
+
+
+def ipv4_header_checksum(header: bytes) -> int:
+    total = sum((header[i] << 8) | header[i + 1] for i in range(0, len(header), 2))
+    while total >> 16:
+        total = (total & 0xFFFF) + (total >> 16)
+    return (~total) & 0xFFFF
+
+
+def eth_frame(udp: bytes, src_ip: int, dst_ip: int, ip_id: int,
+              src_mac: bytes = ETH_SRC_MAC, dst_mac: bytes = ETH_DST_MAC) -> bytes:
+    """Ethernet II + IPv4 (no options, DF set) around a UDP datagram, zero-padded to 60 bytes."""
+    ip = bytearray(struct.pack("!BBHHHBBHII", 0x45, 0, 20 + len(udp), ip_id & 0xFFFF,
+                               0x4000, IP_TTL, 17, 0, src_ip, dst_ip))
+    struct.pack_into("!H", ip, 10, ipv4_header_checksum(ip))
+    frame = dst_mac + src_mac + b"\x08\x00" + bytes(ip) + udp
+    return frame + bytes(max(0, ETH_MIN_FRAME - len(frame)))
+
+
+def write_eth_goldens(buy: bytes, sell_first: bytes, sell: bytes,
+                      src_ip: int, dst_ip: int) -> int:
+    """Framer test vectors: case i is framed with IPv4 identification i.
+
+    Cases 0-2 are the exact udp_formatter goldens (BUY, SELL, SELL), so a
+    formatter->framer chain test can reuse the first three expected frames.
+    The rest cover every length residue mod 8, the 60-byte padding boundary,
+    multi-beat payloads, and the largest datagram allowed by a 1500-byte MTU.
+    """
+    cases = [buy, sell_first, sell]
+    for size in (0, 17, 18, 19, 21, 22, 23, 24, 25, 53, 92, 1472):
+        payload = bytes((i * 37 + size) & 0xFF for i in range(size))
+        cases.append(udp_datagram(src_ip, dst_ip, 40000, 40001, payload))
+    frames = [eth_frame(udp, src_ip, dst_ip, i) for i, udp in enumerate(cases)]
+    write_mem(OUT / "eth_in.mem", b"".join(cases))
+    write_mem(OUT / "eth_out.mem", b"".join(frames))
+    (OUT / "eth_in_lens.mem").write_text("".join(f"{len(c):04x}\n" for c in cases), encoding="ascii")
+    (OUT / "eth_out_lens.mem").write_text("".join(f"{len(f):04x}\n" for f in frames), encoding="ascii")
+    (OUT / "eth_case_count.txt").write_text(f"{len(cases)}\n", encoding="ascii")
+    # End-to-end system goldens: the real CME fixture yields SELL then SELL,
+    # framed with IPv4 identification 0 and 1 after reset.
+    system = eth_frame(sell_first, src_ip, dst_ip, 0) + eth_frame(sell, src_ip, dst_ip, 1)
+    write_mem(OUT / "eth_system_expected.mem", system)
+    (OUT / "eth_expected.json").write_text(json.dumps({
+        "src_mac": ETH_SRC_MAC.hex(":"), "dst_mac": ETH_DST_MAC.hex(":"),
+        "ip_ttl": IP_TTL, "ip_flags": "DF", "ip_id": "case index, starting at 0",
+        "frames_hex": [f.hex() for f in frames]}, indent=2) + "\n")
+    return len(cases)
+
+
+def udp_goldens() -> tuple[int, int, bytes, bytes, bytes]:
+    src_ip, dst_ip = 0xC000020A, 0xC6336414
+    buy = checksum_udp(src_ip, dst_ip, 40000, 40001, 0x10203040, -42, 7, b"BUY")
+    sell_first = checksum_udp(src_ip, dst_ip, 40000, 40001, 0x10203040, -42, 7, b"SELL")
+    sell = checksum_udp(src_ip, dst_ip, 40000, 40001, 0x10203040, 123, 8, b"SELL")
+    return src_ip, dst_ip, buy, sell_first, sell
+
+
+def eth_only() -> None:
+    """Regenerate only the transmit-path framing goldens; no tokenizer download needed."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    src_ip, dst_ip, buy, sell_first, sell = udp_goldens()
+    print(f"ETH_ASSET_PASS cases={write_eth_goldens(buy, sell_first, sell, src_ip, dst_ip)}")
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     schema = audit_schema()
@@ -195,10 +280,7 @@ def main() -> None:
     (OUT / "prompt1_count.txt").write_text(str(len(vectors[1]["ids"])) + "\n", encoding="ascii")
     (OUT / "schema_audit.json").write_text(json.dumps(schema, indent=2) + "\n")
 
-    src_ip, dst_ip = 0xC000020A, 0xC6336414
-    buy = checksum_udp(src_ip, dst_ip, 40000, 40001, 0x10203040, -42, 7, b"BUY")
-    sell_first = checksum_udp(src_ip, dst_ip, 40000, 40001, 0x10203040, -42, 7, b"SELL")
-    sell = checksum_udp(src_ip, dst_ip, 40000, 40001, 0x10203040, 123, 8, b"SELL")
+    src_ip, dst_ip, buy, sell_first, sell = udp_goldens()
     write_mem(OUT / "udp_buy.mem", buy)
     write_mem(OUT / "udp_sell_first.mem", sell_first)
     write_mem(OUT / "udp_sell.mem", sell)
@@ -207,9 +289,12 @@ def main() -> None:
         "src_port": 40000, "dst_port": 40001,
         "buy_hex": buy.hex(), "sell_first_hex": sell_first.hex(),
         "sell_hex": sell.hex()}, indent=2) + "\n")
+    eth_cases = write_eth_goldens(buy, sell_first, sell, src_ip, dst_ip)
+    print(f"ETH_ASSET_PASS cases={eth_cases}")
     print(f"ASSET_PASS packet_bytes={len(packet)} decoded={len(decoded)} "
           f"labels={labels} schema_sha256={schema['schema_subset_sha256']}")
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    eth_only() if "--eth-only" in sys.argv[1:] else main()

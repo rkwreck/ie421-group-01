@@ -27,12 +27,13 @@ set project_rtl [list \
   rtl/smartnic_pkg.sv rtl/cme_sbe_decoder.sv rtl/market_data_fifo.sv \
   rtl/restricted_tokenizer.sv rtl/llm_stream_wrapper.sv \
   rtl/restricted_detokenizer.sv rtl/udp_formatter.sv \
-  rtl/inference_scheduler.sv rtl/smartnic_processing_top.sv]
+  rtl/inference_scheduler.sv rtl/smartnic_processing_top.sv \
+  rtl/eth_ipv4_tx_framer.sv rtl/smartnic_eth_top.sv]
 
 read_verilog $upstream
 read_verilog -sv $project_rtl
-puts "LINT_CONFIG Vivado=[version -short] part=$requested_part top=smartnic_processing_top"
-synth_design -top smartnic_processing_top -part $requested_part -lint -file $report_file
+puts "LINT_CONFIG Vivado=[version -short] part=$requested_part top=smartnic_eth_top"
+synth_design -top smartnic_eth_top -part $requested_part -lint -file $report_file
 if {![file exists $report_file] || [file size $report_file] == 0} {
   error "Lint report missing or empty: $report_file"
 }
