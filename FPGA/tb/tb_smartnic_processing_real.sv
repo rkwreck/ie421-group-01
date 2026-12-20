@@ -10,12 +10,17 @@ module tb_smartnic_processing_real;
   logic tx_meta_valid,tx_meta_ready; logic [31:0] tx_src_ip,tx_dst_ip; logic [15:0] tx_udp_len;
   logic [7:0] packet[0:173], expected0[0:23], expected1[0:23];
   integer datagram,index,lane,cycle_no;
+  bit ingress_seen = 0;
   smartnic_processing_top #(.USE_REAL_CORE(1),.FIFO_DEPTH(2)) dut(.*);
 
   always @(posedge clk) begin
     cycle_no<=cycle_no+1;
     tx_tready <= (cycle_no%5!=2);
     tx_meta_ready <= (cycle_no%3!=1);
+    if(rst_n && rx_tvalid && rx_tready && !ingress_seen) begin
+      ingress_seen <= 1;
+      $display("REAL_INGRESS cycle=%0d",cycle_no);
+    end
     if(tx_tvalid && tx_tready) begin
       for(lane=0;lane<8;lane=lane+1) if(tx_tkeep[lane]) begin
         if(tx_tdata[lane*8 +:8] !== ((datagram==0)?expected0[index]:expected1[index]))

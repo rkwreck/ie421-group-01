@@ -28,3 +28,14 @@ The final Ross canonical CSV is `vivado_agentic_ai_reports/rtl-lint/linter.csv`;
 - Native XSim self-checking benches are used; Cocotb was not introduced because the repository had no supported Cocotb flow.
 - The current classifier outputs SELL for both supplied prompts. The test proves real inference and determinism, not semantic classifier quality.
 - Lint is `synth_design -lint` on exact part `xcu55c-fsvh2892-2L-e`; it is elaboration/lint evidence, not full synthesis QoR.
+
+## Reporting new simulation runs
+
+Run `scripts/run_tests.ps1 -Mode real` and `-Mode mock` from the FPGA directory, then run `python3 FPGA/scripts/summarize_simulation.py FPGA/results/evidence` from the repository root. The reporter uses the three passing XSim logs and writes JSON to stdout.
+
+- **Functional correctness:** The report requires the passing markers from the isolated real model, integrated real UDP path, and integrated mock stress benches. The benches perform the actual token and response checks.
+- **UDP subsystem latency:** The real integration bench records the cycle of the first accepted RX payload beat and the final accepted TX beat for each response. The difference is latency to that response. Both responses belong to the same input packet; the second includes time spent waiting behind the first record.
+- **Fixture throughput:** Two completed responses divided by simulated elapsed time from first accepted RX beat to final TX completion. This characterizes a single fixture under the testbench's readiness pattern. Sustained throughput needs a longer real-model workload.
+- **Bottleneck evidence:** Isolated real-model cycle counts and the separate mock FIFO full-cycle count help guide investigation. The mock stall counts describe the depth-one stress configuration.
+
+The testbench uses a nominal 100 MHz clock. For older logs without `REAL_INGRESS`, the reporter preserves completion timestamps and their gap and leaves ingress-relative latency and throughput empty. Re-run the updated real bench to collect those measurements. Full Ethernet timing requires integration of the RX and TX framing blocks.

@@ -1,40 +1,22 @@
-# Team starting plan
+# FPGA SmartNIC study plan
 
-The software prototype supports the proposal's comparison project. Hardware is still a future integration; no FPGA accelerator has been selected or validated here.
+The study evaluates a host-independent processing path in RTL simulation. The intended full path is Ethernet receive → IPv4/UDP extraction → CME SBE decoding → queued market records → restricted tokenization → pretrained transformer inference → response formatting → Ethernet transmit.
 
-## Initial shared decisions
-
-| Area | Starting choice | Status |
+| Workstream | Current evidence | Next integration checkpoint |
 | --- | --- | --- |
-| Model | Qwen/Qwen2.5-0.5B-Instruct, commit in config/baseline.json | Small, Apache-2.0 reference model; FPGA IP support still requires feasibility work |
-| Local precision | Unquantized float32 on CPU | Reference functionality only |
-| TPU | No account, credits, VM, or benchmark yet | Hardware blocked; no paid resources created |
-| FPGA precision | Undecided until inference-IP compatibility is proven | Do not compare quantized FPGA projections to CPU float32 as if matched |
-| Data | Deterministic synthetic market snapshots, simulated-json-v1 | Not real CME wire format |
-| Prompt | Fixed classification prompt wrapped in the pinned Qwen chat template | Match exported token contract across architectures |
-| Decoding | Greedy, batch 1, maximum 4 new tokens, model EOS | Record actual output tokens; no forced BUY/SELL/HOLD logits |
-| Transport | HTTP POST from host, localhost binding with optional SSH tunnel | Prototype only |
-| Measurement | Per-stage timings plus host RTT and independent echo baseline | CPU/reference results only until cloud exists |
+| Ethernet receive | The processing testbench supplies UDP payload bytes and metadata directly. | Connect the RX parser and replay an Ethernet-encapsulated fixture through it. |
+| CME decode and inference | The processing RTL covers Template 46 records, FIFO scheduling, tokenizer, and pinned integer TinyStories inference. Unit and integration evidence is documented. | Run the real core through the integrated RX and TX blocks and retain the exact response checks. |
+| Network response | The processing subsystem emits a UDP datagram and separate IPv4 metadata. | Add IPv4 and Ethernet framing and check exact output frames at the external transmit interface. |
+| Evaluation | Existing XSim runs establish subsystem correctness, core cycles, completion timestamps, and mock FIFO stress. | Collect accepted-beat latency, response rate, and stall counts. Use the matching fixture and signal boundary for any comparisons. |
 
-A snapshot with skewed bid/ask sizes is not ground-truth BUY/SELL training data. This project studies system performance, not trading profitability; synthetic input has no predictive-accuracy claim.
+## Evaluation
 
-## First integration tasks
+1. Reproduce byte-exact decode, token, and UDP checks. Include truncated input and downstream backpressure.
+2. Record latency in cycles from the first accepted input beat to the last accepted beat of each correlated response. One input packet can produce several responses. Widen the measurement to Ethernet only after the lower-layer path is connected and tested.
+3. Report response throughput over a stated observation window. Use repeated real-model traffic at controlled offered rates before drawing conclusions about sustained throughput.
+4. Use isolated inference cycles and queue or handshake stalls to investigate bottlenecks. Label the mock stress results separately from the real-transformer results.
+5. Convert cycles using the simulated clock and describe hardware timing only when implementation or measurements are available.
 
-**Rini — software:** maintain input validation, shared prompts, model inference, host/server transport, and benchmark records. Add a real CME decoder when a schema and capture are selected. Add and profile a TPU backend after hardware becomes available. Model loading and one-time compilation must be reported separately from steady-state latency.
+The existing CPU/HTTP prototype is an optional software reference. The FPGA model and workload are documented in the subsystem's provenance and interface contracts.
 
-**Dilan — receive path:** start Ethernet/IPv4/UDP parsing in simulation. Agree with Arnav on a synthetic binary packet layout or select a specific CME SBE schema before implementing payload offsets. The JSON fixtures are software test inputs, not an RTL wire-format contract. Replay the same market event semantics into both architectures.
-
-**Arnav — inference path:** first prove that a suitable FPGA inference IP supports the selected model architecture, memory footprint, and generation behavior without host assistance. Use contracts/baseline-tokens.json as a reference for the first fixture, including chat wrapping and EOS. If the IP requires another model or quantization, update the shared config and regenerate both sides' fixtures before comparison.
-
-**Thomas — transmit path:** implement UDP/IPv4/Ethernet response formatting and a host receiver. Agree on response payload correlation (sequence ID, output token IDs or text, status) with Arnav. Compare decoded responses against software reference output while recognizing that different precisions can change predictions.
-
-## Milestones
-
-1. Clone the repo and pass the no-dependency tests/smoke run.
-2. Run the pinned real model locally and inspect its token contract and raw outputs.
-3. Prove FPGA model/IP feasibility and freeze a matching precision plus input/output contract.
-4. Choose CME schema/capture or explicitly scope the study to a documented synthetic workload. Build the common packet generator and golden decoded records.
-5. Obtain institution/education cloud support or explicitly fund a limited TPU test. Choose runtime only after checking model support. Record hardware, software, precision, and device synchronization.
-6. Sweep input/output lengths and request arrival rates. Keep simulated FPGA cycle/frequency projections distinct from measured TPU results. Report tail latency only with adequate sample counts and measured failures.
-
-The repository contains the software starting point; none of the hardware milestones above are marked complete.
+[Existing RTL verification](../FPGA/docs/verification.md) · [Model provenance](../FPGA/docs/model_provenance.md) · [Software reference](SOFTWARE_REFERENCE.md)
