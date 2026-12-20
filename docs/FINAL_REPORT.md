@@ -132,7 +132,7 @@ A deployment study would connect a physical MAC, implement clock-domain crossing
 
 ## Appendix. Vivado Waveform Gallery
 
-The following gallery retains Dilan Patel’s original capture numbering. Waveforms 12 and 29–32 are shown in the main results section above. The remaining traces cover parser behavior, integer-reference agreement, RTL block checks, and integration stress.
+The following gallery retains our original capture numbering. Waveforms 12 and 29–32 are shown in the main results section above. The remaining traces cover parser behavior, integer-reference agreement, RTL block checks, and integration stress.
 
 ### Waveform 1. RX parser: Ethernet frames in, UDP payloads out
 
