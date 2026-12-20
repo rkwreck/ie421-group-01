@@ -4,7 +4,7 @@ This project studies whether a pretrained transformer can run directly in an FPG
 
 The design decodes a subset of CME MDP 3.0 SBE, queues market records, runs the pretrained integer TinyStories transformer, and sends a BUY, SELL, or HOLD response. The checked-in RTL has separate RX-to-UDP and UDP-payload-to-Ethernet integration tests. In a separate full Ethernet-to-Ethernet Vivado run, one synthetic CME frame produced two byte-exact response frames. At the simulated 100 MHz clock, the first response took 10.685 ms and the transformer accounted for 99.98% of that time.
 
-**[Final project report and Vivado waveforms](docs/FINAL_REPORT.md)** · [RTL overview](FPGA/README.md) · [Interface contract](FPGA/docs/interface_contract.md)
+**Final project report** · [PDF](docs/IE421_Group_01_Final_Report.pdf) · [Markdown and Vivado waveforms](docs/FINAL_REPORT.md) · [RTL overview](FPGA/README.md) · [Interface contract](FPGA/docs/interface_contract.md)
 
 ## Reproduce the RTL study
 
