@@ -43,7 +43,9 @@ $project = @(
   "rtl/restricted_detokenizer.sv",
   "rtl/udp_formatter.sv",
   "rtl/inference_scheduler.sv",
-  "rtl/smartnic_processing_top.sv"
+  "rtl/smartnic_processing_top.sv",
+  "rtl/eth_ipv4_tx_framer.sv",
+  "rtl/smartnic_eth_top.sv"
 )
 $rx = @(
   "rtl/rx_frame_buffer.sv",
@@ -93,6 +95,8 @@ function Invoke-Unit {
   Invoke-Xsim "tb_restricted_tokenizer" @("rtl/smartnic_pkg.sv", "rtl/restricted_tokenizer.sv", "tb/tb_restricted_tokenizer.sv")
   Invoke-Xsim "tb_udp_formatter" @("rtl/smartnic_pkg.sv", "rtl/udp_formatter.sv", "tb/tb_udp_formatter.sv")
   Invoke-Xsim "tb_cme_sbe_decoder" @("rtl/smartnic_pkg.sv", "rtl/cme_sbe_decoder.sv", "tb/tb_cme_sbe_decoder.sv")
+  Invoke-Xsim "tb_eth_ipv4_tx_framer" @("rtl/eth_ipv4_tx_framer.sv", "tb/tb_eth_ipv4_tx_framer.sv")
+  Invoke-Xsim "tb_tx_chain" @("rtl/smartnic_pkg.sv", "rtl/udp_formatter.sv", "rtl/eth_ipv4_tx_framer.sv", "tb/tb_tx_chain.sv")
 }
 
 function Invoke-Mock {
@@ -106,6 +110,7 @@ function Invoke-RxMock {
 function Invoke-Real {
   Invoke-Xsim "tb_llm_stream_wrapper_real" ($upstream + $project + @("tb/tb_llm_stream_wrapper_real.sv"))
   Invoke-Xsim "tb_smartnic_processing_real" ($upstream + $project + @("tb/tb_smartnic_processing_real.sv"))
+  Invoke-Xsim "tb_smartnic_eth_real" ($upstream + $project + @("tb/tb_smartnic_eth_real.sv"))
 }
 
 function Invoke-RxReal {

@@ -2,7 +2,7 @@
 
 This project studies whether a pretrained transformer can run directly in an FPGA SmartNIC datapath. The target is to receive Ethernet-encapsulated CME market data, decode events, tokenize records, run inference, and emit a network response without host intervention in the processing path. RTL simulation evaluates functional correctness, latency, throughput, and architectural bottlenecks.
 
-The checked-in RTL covers the **UDP payload to UDP datagram** processing subsystem. It decodes a supported subset of CME MDP 3.0 SBE, queues market records, tokenizes a restricted prompt, runs the pretrained integer TinyStories transformer, and formats a BUY, SELL, or HOLD response. Ethernet and IPv4 receive and transmit integration are separate from the current testbench boundary. [RTL overview](FPGA/README.md) · [Interface contract](FPGA/docs/interface_contract.md)
+The checked-in RTL covers the **UDP payload to UDP datagram** processing subsystem. It decodes a supported subset of CME MDP 3.0 SBE, queues market records, tokenizes a restricted prompt, runs the pretrained integer TinyStories transformer, and formats a BUY, SELL, or HOLD response. Transmit-side Ethernet II and IPv4 framing is added by `smartnic_eth_top`, which produces exact response frames in simulation. Ethernet and IPv4 receive integration is separate from the current testbench boundary. [RTL overview](FPGA/README.md) · [Interface contract](FPGA/docs/interface_contract.md)
 
 ## Reproduce the RTL study
 
